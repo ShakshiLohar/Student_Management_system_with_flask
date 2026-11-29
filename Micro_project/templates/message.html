@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notice</title>
+
+    <link rel="icon" type="image/png"
+          href="{{ url_for('static', filename='logo.png') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<main class="page">
+
+<section class="card" style="max-width: 520px; margin: 0 auto;">
+
+    <div class="brand">
+        <h1>Notice</h1>
+    </div>
+
+    <p class="message error">{{ message }}</p>
+
+    <a class="back-link" href="{{ back_url }}">
+        <span class="btn btn-secondary">{{ back_text }}</span>
+    </a>
+
+</section>
+
+</main>
+
+</body>
+</html>

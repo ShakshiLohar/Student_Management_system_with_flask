@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Attendance</title>
+
+    <link rel="icon" type="image/png"
+          href="{{ url_for('static', filename='logo.png') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<main class="page">
+
+<section class="card att-card">
+
+    <!-- Header -->
+    <div class="brand">
+        <h1>Attendance</h1>
+        <p>
+            Mark daily attendance, update or delete records
+            and check a student's monthly report.
+        </p>
+    </div>
+
+    {% if error %}
+        <p class="message error">{{ error }}</p>
+    {% endif %}
+
+    {% if success %}
+        <p class="message success">{{ success }}</p>
+    {% endif %}
+
+
+    <!-- Two forms side by side -->
+    <div class="att-forms">
+
+        <!-- Mark attendance -->
+        <div class="att-panel">
+
+            <h2 class="section-title">Mark Attendance</h2>
+
+            <form method="POST" action="{{ url_for('attendance') }}">
+
+                <label for="roll_no">Roll Number</label>
+                <input
+                    type="number"
+                    id="roll_no"
+                    name="roll_no"
+                    min="1"
+                    placeholder="Enter Roll Number"
+                    value="{{ form.get('roll_no', '') }}"
+                    required
+                >
+                <p class="att-name" id="mark_name"></p>
+
+                <label for="date">Date</label>
+                <input
+                    type="date"
+                    id="date"
+                    name="date"
+                    max="{{ today }}"
+                    value="{{ form.get('date', today) }}"
+                    required
+                >
+
+                <label>Status</label>
+                {% set chosen = form.get('status', 'Present') %}
+                <div class="att-radio-group">
+                    <label class="att-radio att-radio-present">
+                        <input type="radio" name="status" value="Present"
+                               {% if chosen != 'Absent' %}checked{% endif %}>
+                        <span>Present</span>
+                    </label>
+                    <label class="att-radio att-radio-absent">
+                        <input type="radio" name="status" value="Absent"
+                               {% if chosen == 'Absent' %}checked{% endif %}>
+                        <span>Absent</span>
+                    </label>
+                </div>
+
+                <button type="submit" class="btn att-submit">
+                    Save Attendance
+                </button>
+
+            </form>
+
+        </div>
+
+
+        <!-- Monthly report form -->
+        <div class="att-panel att-panel-report">
+
+            <h2 class="section-title">Monthly Attendance Report</h2>
+
+            <form method="GET"
+                  action="{{ url_for('attendance_report') }}#report-result">
+
+                <label for="report_roll">Student Roll Number</label>
+                <input
+                    type="number"
+                    id="report_roll"
+                    name="roll_no"
+                    min="1"
+                    placeholder="Enter Roll Number"
+                    value="{{ rform.get('roll_no', '') }}"
+                    required
+                >
+                <p class="att-name" id="report_name"></p>
+
+                <div class="att-row">
+                    <div class="att-col">
+                        <label for="month">Month</label>
+                        <select id="month" name="month" required>
+                            {% for name in months %}
+                                <option value="{{ loop.index }}"
+                                    {% if loop.index == rform.get('month')|int %}selected{% endif %}>
+                                    {{ name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="att-col">
+                        <label for="year">Year</label>
+                        <input
+                            type="number"
+                            id="year"
+                            name="year"
+                            min="1900"
+                            max="2100"
+                            value="{{ rform.get('year', '') }}"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-accent att-submit">
+                    Check Attendance
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+
+    <!-- Monthly report result -->
+    {% if report_error or report %}
+    <div class="att-section" id="report-result">
+
+        <h2 class="section-title">Report Result</h2>
+
+        {% if report_error %}
+            <p class="message error">{{ report_error }}</p>
+        {% endif %}
+
+        {% if report %}
+
+            <div class="result-section att-report-head">
+                <h3>{{ report.name }}</h3>
+                <p>
+                    Roll No: <strong>{{ report.roll_no }}</strong>
+                    &nbsp;|&nbsp;
+                    {{ report.month_name }} {{ report.year }}
+                </p>
+            </div>
+
+            {% if report.total == 0 %}
+
+                <p class="no-data">
+                    No attendance has been recorded for
+                    {{ report.name }} in {{ report.month_name }} {{ report.year }}.
+                </p>
+
+            {% else %}
+
+                <div class="att-stats">
+                    <div class="att-stat">
+                        <span class="att-stat-value">{{ report.total }}</span>
+                        <span class="att-stat-label">Total Recorded Days</span>
+                    </div>
+                    <div class="att-stat att-stat-present">
+                        <span class="att-stat-value">{{ report.present }}</span>
+                        <span class="att-stat-label">Present Days</span>
+                    </div>
+                    <div class="att-stat att-stat-absent">
+                        <span class="att-stat-value">{{ report.absent }}</span>
+                        <span class="att-stat-label">Absent Days</span>
+                    </div>
+                    <div class="att-stat {% if report.percentage >= 75 %}att-stat-present{% else %}att-stat-absent{% endif %}">
+                        <span class="att-stat-value">{{ '%.2f'|format(report.percentage) }}%</span>
+                        <span class="att-stat-label">Attendance</span>
+                    </div>
+                </div>
+
+                <div class="att-bar" aria-hidden="true">
+                    <div class="att-bar-fill
+                        {% if report.percentage < 75 %}att-bar-low{% endif %}"
+                         style="width: {{ report.percentage }}%"></div>
+                </div>
+
+                <h3 class="att-subtitle">Absent Dates</h3>
+
+                {% if report.absent_dates %}
+                    <div class="att-chips">
+                        {% for d in report.absent_dates %}
+                            <span class="att-chip">{{ d }}</span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="att-muted">No absences in this month.</p>
+                {% endif %}
+
+                <h3 class="att-subtitle">Daily Attendance</h3>
+
+                <div class="att-table-wrap">
+                    <table class="att-table att-table-narrow">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Day</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in report.daily %}
+                            <tr>
+                                <td>{{ row.date }}</td>
+                                <td>{{ row.day }}</td>
+                                <td>
+                                    <span class="att-badge
+                                        {% if row.status == 'Present' %}att-badge-present{% else %}att-badge-absent{% endif %}">
+                                        {{ row.status }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="att-muted att-note">
+                    Only recorded days are counted. Dates with no record
+                    are not treated as Present or Absent.
+                </p>
+
+            {% endif %}
+
+        {% endif %}
+
+    </div>
+    {% endif %}
+
+
+    <!-- All attendance records -->
+    <div class="att-section">
+
+        <h2 class="section-title">Attendance Records</h2>
+
+        {% if records %}
+
+            <div class="att-table-wrap">
+                <table class="att-table">
+                    <thead>
+                        <tr>
+                            <th>Roll No</th>
+                            <th>Name</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                            <th>Update</th>
+                            <th>Delete</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in records %}
+                        <tr>
+                            <td>{{ r.roll_no }}</td>
+                            <td>{{ r.name }}</td>
+                            <td>{{ r.date }}</td>
+                            <td>
+                                <span class="att-badge
+                                    {% if r.status == 'Present' %}att-badge-present{% else %}att-badge-absent{% endif %}">
+                                    {{ r.status }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <form method="POST"
+                                      action="{{ url_for('update_attendance') }}"
+                                      class="att-inline-form">
+                                    <input type="hidden" name="attendance_id"
+                                           value="{{ r.attendance_id }}">
+                                    <select name="status"
+                                            aria-label="New status for {{ r.name }} on {{ r.date }}">
+                                        <option value="Present"
+                                            {% if r.status == 'Present' %}selected{% endif %}>Present</option>
+                                        <option value="Absent"
+                                            {% if r.status == 'Absent' %}selected{% endif %}>Absent</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-accent att-small-btn">
+                                        Update
+                                    </button>
+                                </form>
+                            </td>
+
+                            <td>
+                                <form method="POST"
+                                      action="{{ url_for('delete_attendance') }}"
+                                      class="att-inline-form"
+                                      onsubmit="return confirm('Delete this attendance record?');">
+                                    <input type="hidden" name="attendance_id"
+                                           value="{{ r.attendance_id }}">
+                                    <button type="submit" class="btn att-small-btn att-delete-btn">
+                                        Delete
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        {% else %}
+
+            <p class="no-data">No attendance records yet. Mark the first one above.</p>
+
+        {% endif %}
+
+    </div>
+
+
+    <a class="back-link" href="/">
+        <span class="btn btn-secondary">Back to Home</span>
+    </a>
+
+</section>
+
+</main>
+
+
+<script>
+    // Shows the student's name under a roll number box as you type
+    function bindNameLookup(inputId, outputId) {
+        var input = document.getElementById(inputId);
+        var output = document.getElementById(outputId);
+        var timer = null;
+
+        function showName(text, cssClass) {
+            output.textContent = text;
+            output.className = "att-name " + (cssClass || "");
+        }
+
+        function lookup() {
+            var value = input.value.trim();
+
+            if (!/^\d+$/.test(value)) {
+                showName("");
+                return;
+            }
+
+            fetch("/attendance/student/" + value)
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    if (input.value.trim() !== value) { return; }  // outdated answer
+
+                    if (data.found) {
+                        showName("Student: " + data.name, "att-name-ok");
+                    } else {
+                        showName("No student with this roll number", "att-name-missing");
+                    }
+                })
+                .catch(function () { showName(""); });
+        }
+
+        input.addEventListener("input", function () {
+            clearTimeout(timer);
+            timer = setTimeout(lookup, 250);
+        });
+
+        lookup();
+    }
+
+    bindNameLookup("roll_no", "mark_name");
+    bindNameLookup("report_roll", "report_name");
+</script>
+
+</body>
+</html>
